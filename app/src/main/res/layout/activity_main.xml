@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fondocvg"> <!-- Cambia 'tu_imagen_fondo' por el nombre de tu imagen sin la extensión -->
+
+
+    <Button
+        android:id="@+id/startButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="One Player"
+        android:layout_centerInParent="true"/>
+
+    <Button
+    android:id="@+id/multiplayerButton"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:text="Multiplayer"
+    android:layout_below="@id/startButton"
+    android:layout_centerHorizontal="true"
+    android:layout_marginTop="16dp"/> <!-- Margen superior para separar los botones -->
+
+</RelativeLayout>
