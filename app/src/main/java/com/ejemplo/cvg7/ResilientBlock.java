@@ -15,9 +15,13 @@ public class ResilientBlock extends Block {
     }
 
     public void hit() {
+        if (isDestroyed) return;
         hitsRemaining--;
         if (hitsRemaining > 0) {
-            this.setColor(colors[3 - hitsRemaining]); // Cambia el color según los golpes restantes
+            int colorIndex = 3 - hitsRemaining;
+            if (colorIndex >= 0 && colorIndex < colors.length) {
+                this.setColor(colors[colorIndex]); // Cambia el color según los golpes restantes
+            }
         } else {
             isDestroyed = true; // Marca el bloque como destruido
         }
