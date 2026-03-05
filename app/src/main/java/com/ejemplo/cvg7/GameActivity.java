@@ -23,7 +23,8 @@ public class GameActivity extends AppCompatActivity {
 
         // Cambiar la vista según el modo de juego
         if ("singleplayer".equals(mode)) {
-            gameView = new GameView(this);  // Crea el GameView para el modo de un jugador
+            boolean continueGame = getIntent().getBooleanExtra("continueGame", false);
+            gameView = new GameView(this, continueGame);  // Crea el GameView para el modo de un jugador
             setContentView(gameView); // Establece GameView como la vista principal
         }
     }

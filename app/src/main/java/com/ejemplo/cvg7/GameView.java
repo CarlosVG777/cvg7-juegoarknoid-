@@ -39,7 +39,9 @@ public class GameView extends SurfaceView implements Runnable {
     private float screenWidth, screenHeight;
     private int level = 1; // Nivel del juego
     private int totalBlocks; // Total de bloques
-    private int lives = 2; // Número de vidas
+    private int score = 0;
+    private final int MAX_LIVES = 3;
+    private int lives = MAX_LIVES; // Número de vidas
     private boolean showCompletionMessage = false; // Indicador para mostrar el mensaje de nivel completado
     private String completionMessage = "¡Felicidades! Toca para continuar."; // Mensaje de nivel completado
     private Map<Block, Integer> blockHitsMap = new HashMap<>(); // Mapa para rastrear los golpes restantes
@@ -53,7 +55,7 @@ public class GameView extends SurfaceView implements Runnable {
 
 
 
-    public GameView(Context context) {
+    public GameView(Context context, boolean continueGame) {
         super(context);
         this.context = context; // Almacena el contexto
         surfaceHolder = getHolder(); // Obtiene el SurfaceHolder
@@ -61,9 +63,16 @@ public class GameView extends SurfaceView implements Runnable {
         isPlaying = true; // Establece el estado del juego
         blocks = new ArrayList<>();
 
-        // Inicializa el nivel y las vidas por defecto
-        level = 1; // O el nivel que desees por defecto
-        lives = 2; // O el número de vidas que desees por defecto
+        if (continueGame) {
+            SharedPreferences sharedPreferences = context.getSharedPreferences("GamePrefs", Context.MODE_PRIVATE);
+            level = sharedPreferences.getInt("savedLevel", 1);
+            lives = sharedPreferences.getInt("savedLives", MAX_LIVES);
+            score = sharedPreferences.getInt("savedScore", 0);
+        } else {
+            level = 1;
+            lives = MAX_LIVES;
+            score = 0;
+        }
 
         backgroundResources = new HashMap<>();
         backgroundResources.put(1, R.drawable.background1); // Asegúrate de que estas imágenes existan en res/drawable
@@ -72,13 +81,14 @@ public class GameView extends SurfaceView implements Runnable {
     }
 
 
-    private void saveGameState(int level, int lives) {
+    private void saveGameState(int level, int lives, int score) {
         SharedPreferences sharedPreferences = getContext().getSharedPreferences("GamePrefs", Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putInt("savedLevel", level);
         editor.putInt("savedLives", lives);
+        editor.putInt("savedScore", score);
         editor.apply(); // Guarda los cambios
-        Log.d("GameView", "Estado guardado: Nivel " + level + ", Vidas " + lives);
+        Log.d("GameView", "Estado guardado: Nivel " + level + ", Vidas " + lives + ", Score " + score);
     }
 
     @Override
@@ -167,6 +177,14 @@ public class GameView extends SurfaceView implements Runnable {
             // Dibuja el marcador de vidas
             drawLives(canvas);
 
+            // Dibuja el puntaje y nivel
+            paint.setColor(Color.WHITE);
+            paint.setTextSize(40);
+            paint.setTextAlign(Paint.Align.LEFT);
+            canvas.drawText("Score: " + score, 50, 80, paint);
+            paint.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText("Level: " + level, WIDTH - 50, 80, paint);
+
             paint.setColor(Color.RED);
             canvas.drawRect(pauseButton, paint);
 
@@ -201,29 +219,45 @@ public class GameView extends SurfaceView implements Runnable {
         }
     }
     private void drawGameOverMessage(Canvas canvas) {
-        Log.d("DEBUG", "Dibujando Game Over"); // Añade esto
-        Paint paint = new Paint();
-        paint.setColor(Color.RED);
-        paint.setTextSize(100);
-        paint.setTextAlign(Paint.Align.CENTER);
+        Paint overlayPaint = new Paint();
+        overlayPaint.setColor(Color.argb(150, 0, 0, 0));
+        canvas.drawRect(0, 0, WIDTH, HEIGHT, overlayPaint);
 
-        canvas.drawText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 50, paint);
-        canvas.drawText("Toca para reiniciar", WIDTH / 2, HEIGHT / 2 + 50, paint);
+        Paint textPaint = new Paint();
+        textPaint.setColor(Color.RED);
+        textPaint.setTextSize(120);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setFakeBoldText(true);
+
+        canvas.drawText("GAME OVER", WIDTH / 2, HEIGHT / 2 - 100, textPaint);
+
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(60);
+        canvas.drawText("Final Score: " + score, WIDTH / 2, HEIGHT / 2, textPaint);
+
+        textPaint.setTextSize(40);
+        canvas.drawText("Toca para reiniciar", WIDTH / 2, HEIGHT / 2 + 100, textPaint);
     }
+
     private void drawCompletionMessage(Canvas canvas) {
-        Paint paint = new Paint();
-        paint.setColor(Color.WHITE);  // Color del texto
-        paint.setTextSize(80);       // Tamaño del texto
-        paint.setTextAlign(Paint.Align.CENTER);  // Centrar el texto en el canvas
+        Paint overlayPaint = new Paint();
+        overlayPaint.setColor(Color.argb(150, 0, 0, 0));
+        canvas.drawRect(0, 0, WIDTH, HEIGHT, overlayPaint);
 
-        // Dividir el mensaje en dos líneas
-        String line1 = "¡Felicidades!";
-        String line2 = "Toca para continuar.";
+        Paint textPaint = new Paint();
+        textPaint.setColor(Color.GREEN);
+        textPaint.setTextSize(100);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setFakeBoldText(true);
 
-        // Dibuja el primer texto en la parte superior
-        canvas.drawText(line1, canvas.getWidth() / 2, canvas.getHeight() / 2 - 50, paint);
-        // Dibuja el segundo texto debajo del primero
-        canvas.drawText(line2, canvas.getWidth() / 2, canvas.getHeight() / 2 + 50, paint);
+        canvas.drawText("LEVEL COMPLETE!", WIDTH / 2, HEIGHT / 2 - 100, textPaint);
+
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(60);
+        canvas.drawText("Score: " + score, WIDTH / 2, HEIGHT / 2, textPaint);
+
+        textPaint.setTextSize(40);
+        canvas.drawText("Toca para el Nivel " + level, WIDTH / 2, HEIGHT / 2 + 100, textPaint);
     }
 
     private void drawLives(Canvas canvas) {
@@ -238,7 +272,7 @@ public class GameView extends SurfaceView implements Runnable {
 
         // Si hay vidas perdidas, dibuja círculos oscuros
         paint.setColor(Color.GRAY);
-        for (int i = lives; i < 2; i++) {
+        for (int i = lives; i < MAX_LIVES; i++) {
             canvas.drawCircle(startX + (i * 40), startY, 20, paint); // Dibuja un círculo oscuro
         }
     }
@@ -293,8 +327,19 @@ public class GameView extends SurfaceView implements Runnable {
                         ball.setXSpeed(-ball.getXSpeed()); // Rebote horizontal
                     }
                     // Destruir el bloque
-                    iterator.remove(); // Eliminar el bloque de manera segura
-                    checkLevelProgress(); // Verificar progreso de nivel
+                    if (block instanceof ResilientBlock) {
+                        ((ResilientBlock) block).hit();
+                        score += 5; // Puntos por cada golpe
+                        if (((ResilientBlock) block).isDestroyed()) {
+                            iterator.remove();
+                            score += 20; // Bonus por destruir bloque resistente
+                            checkLevelProgress();
+                        }
+                    } else {
+                        iterator.remove();
+                        score += 10; // Puntos por destruir bloque normal
+                        checkLevelProgress();
+                    }
                     ball.increaseSpeed(); // Aumentar la velocidad después de destruir un bloque
                 }
             }
@@ -336,7 +381,7 @@ public class GameView extends SurfaceView implements Runnable {
                 // Verificar si se toca el botón de guardar y salir
                 else if (saveExitButton.contains((int) touchX, (int) touchY)) {
                     // Guardar el estado del juego
-                    saveGameState(level, lives); // Llama al método para guardar el estado
+                    saveGameState(level, lives, score); // Llama al método para guardar el estado
                     ((Activity) getContext()).finish(); // Cierra la actividad actual
                 }
             } else {
@@ -421,7 +466,8 @@ public class GameView extends SurfaceView implements Runnable {
     }
     private void restartGame() {
         level = 1;
-        lives = 2; // 2 vidas iniciales
+        lives = MAX_LIVES;
+        score = 0;
         isGameOver = false;
         showCompletionMessage = false;
 
@@ -448,8 +494,35 @@ public class GameView extends SurfaceView implements Runnable {
         }
     }
 
+    private void createBlocksFromMatrix(int[][] matrix, float blockWidth, float blockHeight, int gap, float offsetY) {
+        int numberOfRows = matrix.length;
+        int numberOfColumns = matrix[0].length;
+        float totalWidth = numberOfColumns * blockWidth + (numberOfColumns - 1) * gap;
+        float offsetX = (WIDTH - totalWidth) / 2;
+
+        int[] levelColors = {Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW, Color.MAGENTA, Color.CYAN};
+        int blockColor = levelColors[level % levelColors.length];
+
+        for (int row = 0; row < numberOfRows; row++) {
+            for (int col = 0; col < numberOfColumns; col++) {
+                float x = offsetX + col * (blockWidth + gap);
+                float y = offsetY + row * (blockHeight + gap);
+                if (matrix[row][col] == 1) {
+                    Block block = new Block(x, y, blockWidth, blockHeight);
+                    block.setColor(blockColor);
+                    blocks.add(block);
+                    totalBlocks++;
+                } else if (matrix[row][col] == 2) {
+                    blocks.add(new ResilientBlock(x, y, blockWidth, blockHeight));
+                    totalBlocks++;
+                }
+            }
+        }
+    }
+
     private void createBlocks() {
         Log.d("DEBUG", "createBlocks() called");
+        if (WIDTH == 0) return; // Wait for size changed
         blocks.clear(); // Limpiar bloques existentes
         totalBlocks = 0; // Reiniciar contador de bloques
         float blockWidth = 80; // Ancho del bloque
@@ -467,8 +540,6 @@ public class GameView extends SurfaceView implements Runnable {
                     Block block = new Block(j * (blockWidth + 5), startY + i * (blockHeight + 5), blockWidth, blockHeight);
                     blocks.add(block);
                     totalBlocks++;
-                    Log.d("DEBUG", "Block created at X: " + block.getX() + ", Y: " + block.getY());
-
                 }
             }
         } else if (level == 2) {
@@ -807,6 +878,101 @@ public class GameView extends SurfaceView implements Runnable {
                 }
             }
 
+        } else if (level == 11) {
+            int[][] design = {
+                    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+                    {1, 2, 0, 0, 0, 2, 0, 0, 0, 2, 1},
+                    {1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1},
+                    {1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1},
+                    {1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1},
+                    {1, 2, 0, 0, 0, 2, 0, 0, 0, 2, 1},
+                    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 12) {
+            int[][] design = {
+                    {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0},
+                    {0, 0, 1, 2, 2, 2, 2, 2, 1, 0, 0},
+                    {0, 1, 2, 1, 1, 1, 1, 1, 2, 1, 0},
+                    {1, 2, 1, 0, 0, 0, 0, 0, 1, 2, 1},
+                    {0, 1, 2, 1, 1, 1, 1, 1, 2, 1, 0},
+                    {0, 0, 1, 2, 2, 2, 2, 2, 1, 0, 0},
+                    {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 13) {
+            int[][] design = {
+                    {1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1},
+                    {0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0},
+                    {1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1},
+                    {0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0},
+                    {1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 14) {
+            int[][] design = {
+                    {1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1},
+                    {1, 0, 0, 2, 0, 0, 0, 2, 0, 0, 1},
+                    {1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1},
+                    {1, 0, 0, 2, 0, 0, 0, 2, 0, 0, 1},
+                    {1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 15) {
+            int[][] design = {
+                    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+                    {2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2},
+                    {2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2},
+                    {2, 1, 0, 2, 2, 2, 2, 2, 0, 1, 2},
+                    {2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2},
+                    {2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2},
+                    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 16) {
+            int[][] design = {
+                    {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+                    {1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1},
+                    {1, 1, 1, 0, 0, 2, 0, 0, 1, 1, 1},
+                    {1, 1, 1, 1, 0, 2, 0, 1, 1, 1, 1},
+                    {1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 17) {
+            int[][] design = {
+                    {2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2},
+                    {1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1},
+                    {2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2},
+                    {1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 18) {
+            int[][] design = {
+                    {0, 0, 2, 2, 2, 2, 2, 2, 2, 0, 0},
+                    {0, 2, 1, 1, 1, 1, 1, 1, 1, 2, 0},
+                    {2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2},
+                    {2, 1, 0, 2, 2, 2, 2, 2, 0, 1, 2},
+                    {0, 2, 1, 1, 1, 1, 1, 1, 1, 2, 0}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 19) {
+            int[][] design = {
+                    {1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1},
+                    {0, 1, 2, 1, 2, 1, 2, 1, 2, 1, 0},
+                    {0, 0, 1, 2, 1, 2, 1, 2, 1, 0, 0},
+                    {0, 0, 0, 1, 2, 1, 2, 1, 0, 0, 0},
+                    {0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
+        } else if (level == 20) {
+            int[][] design = {
+                    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+                    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+                    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+                    {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+                    {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}
+            };
+            createBlocksFromMatrix(design, blockWidth, blockHeight, gap, 100);
         }
 
     }
@@ -826,40 +992,12 @@ public class GameView extends SurfaceView implements Runnable {
         }
     }
     private void changeLevel(int level) {
-        switch (level) {
-            case 1:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 1
-                break;
-            case 2:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 2
-                break;
-            case 3:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 3
-                break;
-            case 4:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 4
-                break;
-            case 5:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 5
-                break;
-            case 6:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 6
-                break;
-            case 7:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 7
-                break;
-            case 8:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 8
-                break;
-            case 9:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 9
-                break;
-            case 10:
-                loadBackground(R.drawable.background1); // Fondo para el nivel 10
-                break;
-            default:
-                Log.e("GameView", "No hay fondo definido para el nivel: " + level);
-                break;
+        // All levels currently use the same background as defined in requirements
+        // but we could easily add more here if resources existed.
+        loadBackground(R.drawable.background1);
+        if (level > 20) {
+            // End of game or loop
+            Log.d("GameView", "Reached level " + level + ". Max levels 20.");
         }
     }
 
